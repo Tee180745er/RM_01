@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>หน้าทำงาน | Newly Weds Foods Pallet Capture</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Sarabun', 'Inter', 'sans-serif'],
+          mono: ['JetBrains Mono', 'monospace'],
+        },
+        colors: {
+          brand: {
+            gold: '#e8b93e',
+            goldLight: '#f5d76e',
+            cream: '#fff9eb',
+            espresso: '#2b1e16',
+            coffee: '#503b2d',
+            sand: '#eadfbd',
+          }
+        }
+      }
+    }
+  }
+</script>
+<style>
+  body { background-color: #f8f5ee; color: #2b1e16; overflow-x: hidden; }
+  .glass-card { background: rgba(255,255,255,0.96); border: 1px solid #eadfbd; box-shadow: 0 10px 25px -10px rgba(80,59,45,0.08); }
+  .dark-glass { background: linear-gradient(135deg, #2b1e16 0%, #3e2c21 100%); }
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modal ดูรูปใบงาน + รูปพาเลท -->
+  <div id="viewModal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-6 border-2 border-brand-gold max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between border-b border-brand-sand pb-3">
+        <div>
+          <h3 id="mTitle" class="font-extrabold text-lg text-brand-espresso"></h3>
+          <p id="mSub" class="text-xs text-brand-coffee/70"></p>
+        </div>
+        <button type="button" onclick="closeViewModal()" class="w-9 h-9 rounded-full bg-brand-cream font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="mBody" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      <div class="flex justify-end pt-2">
+        <button type="button" onclick="closeViewModal()" class="px-5 py-2 rounded-xl bg-brand-espresso text-brand-goldLight font-bold text-sm cursor-pointer">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="dark-glass text-white shadow">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-gold text-brand-espresso font-black flex items-center justify-center">NWF</div>
+        <div>
+          <div class="text-[10px] font-mono text-brand-goldLight">2-SHOT WORKSPACE</div>
+          <h1 class="text-base sm:text-xl font-extrabold">ถ่ายใบงาน + ถ่ายพาเลท จบในรอบเดียว</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <div class="bg-white/10 border border-brand-gold/40 px-3 py-1.5 rounded-xl text-xs">
+          <span id="userLabel" class="font-extrabold text-brand-goldLight">-</span>
+        </div>
+        <button type="button" onclick="logout()" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs cursor-pointer">
+          ออกจากระบบ
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sub-tabs -->
+  <div class="bg-white border-b border-brand-sand sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-2 flex gap-2 justify-center">
+      <button type="button" id="btn-work" onclick="setTab('work')" class="px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm bg-brand-espresso text-brand-goldLight cursor-pointer">
+        📸 หน้าถ่าย & ส่งตรวจ
+      </button>
+      <button type="button" id="btn-find" onclick="setTab('find')" class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm text-brand-coffee hover:bg-brand-cream cursor-pointer">
+        🔎 ค้นหารูปย้อนหลัง
+      </button>
+      <button type="button" id="btn-staff" onclick="setTab('staff')" class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm text-brand-coffee hover:bg-brand-cream cursor-pointer">
+        👥 จัดการรหัสพนักงาน
+      </button>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-grow">
+
+    <!-- 1. ถ่าย 2 ครั้งจบในหน้าเดียว -->
+    <section id="sec-work" class="space-y-5">
+      <div class="glass-card rounded-3xl p-5 sm:p-7 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-brand-sand pb-3">
+          <div class="flex items-center gap-2 text-xs font-extrabold">
+            <span id="step1Pill" class="px-3 py-1.5 rounded-xl bg-brand-espresso text-brand-goldLight">1. ถ่ายใบงาน</span>
+            <span>➔</span>
+            <span id="step2Pill" class="px-3 py-1.5 rounded-xl bg-brand-cream text-brand-coffee/70 border border-brand-sand">2. ถ่ายรูปพาเลท</span>
+            <span>➔</span>
+            <span id="step3Pill" class="px-3 py-1.5 rounded-xl bg-brand-cream text-brand-coffee/70 border border-brand-sand">3. กดส่งตรวจ</span>
+          </div>
+          <button type="button" onclick="resetForm(true)" class="px-3 py-1.5 rounded-xl bg-red-50 text-red-600 border border-red-200 font-bold text-xs cursor-pointer">
+            ↺ เริ่มพาเลทใหม่
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- ครั้งที่ 1: ใบงาน -->
+          <div class="p-4 rounded-2xl bg-brand-cream/70 border-2 border-brand-gold space-y-3">
+            <div class="flex justify-between items-center">
+              <span class="px-3 py-1 rounded-lg bg-brand-espresso text-brand-goldLight font-extrabold text-xs">ครั้งที่ 1: ถ่ายใบงาน</span>
+              <span id="st1" class="text-xs font-bold text-amber-700">รอถ่าย</span>
+            </div>
+            <input type="file" id="f1" accept="image/*" capture="environment" class="hidden" onchange="onShot1(event)">
+            <button type="button" onclick="document.getElementById('f1').click()" class="w-full py-3.5 rounded-2xl bg-brand-espresso hover:bg-brand-coffee text-brand-goldLight font-extrabold text-sm cursor-pointer">
+              📷 กดถ่ายรูปใบงาน
+            </button>
+            <div id="p1" onclick="document.getElementById('f1').click()" class="h-60 rounded-2xl bg-white border-2 border-dashed border-brand-sand flex flex-col items-center justify-center overflow-hidden cursor-pointer text-center p-2">
+              <span class="text-3xl">📄</span>
+              <span class="text-xs font-bold text-brand-coffee mt-1">แตะเพื่อถ่ายใบงาน</span>
+            </div>
+            <div id="ocrMsg" class="hidden text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl"></div>
+          </div>
+
+          <!-- ครั้งที่ 2: พาเลท -->
+          <div class="p-4 rounded-2xl bg-emerald-50/60 border-2 border-emerald-500 space-y-3">
+            <div class="flex justify-between items-center">
+              <span class="px-3 py-1 rounded-lg bg-emerald-700 text-white font-extrabold text-xs">ครั้งที่ 2: ถ่ายรูปพาเลทจริง</span>
+              <span id="st2" class="text-xs font-bold text-brand-coffee/60">รอถ่าย</span>
+            </div>
+            <input type="file" id="f2" accept="image/*" capture="environment" class="hidden" onchange="onShot2(event)">
+            <button type="button" onclick="document.getElementById('f2').click()" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm cursor-pointer">
+              📦 กดถ่ายรูปพาเลทจริง
+            </button>
+            <div id="p2" onclick="document.getElementById('f2').click()" class="h-60 rounded-2xl bg-white border-2 border-dashed border-emerald-300 flex flex-col items-center justify-center overflow-hidden cursor-pointer text-center p-2">
+              <span class="text-3xl">🏗️</span>
+              <span class="text-xs font-bold text-emerald-900 mt-1">แตะเพื่อถ่ายรูปพาเลท</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ช่องข้อมูล + กดส่งจบในหน้าเดียว -->
+        <div class="p-5 rounded-2xl bg-brand-cream border border-brand-gold space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-extrabold text-red-700 mb-1">เลขระบุพาเลท / Batch *</label>
+              <input type="text" id="batchInput" placeholder="เช่น 114682" class="w-full p-3 rounded-xl border-2 border-brand-gold bg-white font-mono font-black text-lg">
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-brand-espresso mb-1">ชื่อผู้จัดงาน *</label>
+              <input type="text" id="opInput" placeholder="เช่น ANANCHAI" class="w-full p-3 rounded-xl border-2 border-brand-sand bg-white font-mono font-bold uppercase">
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-brand-espresso mb-1">หมายเหตุ</label>
+              <input type="text" id="noteInput" placeholder="ระบุเพิ่มเติม (ถ้ามี)" class="w-full p-3 rounded-xl border-2 border-brand-sand bg-white text-sm">
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+            <span id="readyInfo" class="text-xs font-bold text-brand-coffee/80">สถานะ: ยังไม่ครบ 2 รูป</span>
+            <button type="button" onclick="submitPallet()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base shadow-lg cursor-pointer">
+              ✅ ส่งตรวจ & บันทึกพาเลททันที
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. ค้นหารูปย้อนหลัง -->
+    <section id="sec-find" class="hidden space-y-4">
+      <div class="glass-card rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl font-extrabold">ค้นหารูปใบงานและรูปพาเลท</h2>
+          <span id="recCount" class="px-3 py-1 rounded-xl bg-brand-espresso text-brand-goldLight font-mono text-xs font-bold">0 รายการ</span>
+        </div>
+        <input type="search" id="qInput" oninput="renderRecords()" placeholder="🔍 พิมพ์เลข Batch (เช่น 114682) หรือชื่อผู้จัดงาน..." class="w-full px-4 py-3 rounded-2xl border-2 border-brand-gold font-bold">
+        <div id="recGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- 3. จัดการรหัสพนักงาน -->
+    <section id="sec-staff" class="hidden">
+      <div class="glass-card rounded-3xl p-6 max-w-2xl mx-auto space-y-4">
+        <h2 class="text-xl font-extrabold border-b border-brand-sand pb-3">เพิ่มรหัสพนักงาน</h2>
+        <form onsubmit="createStaff(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input type="text" id="sId" required placeholder="รหัส เช่น EMP03" class="p-2.5 rounded-xl border border-brand-sand font-mono font-bold uppercase">
+          <input type="text" id="sName" required placeholder="ชื่อผู้จัด เช่น WICHAI" class="p-2.5 rounded-xl border border-brand-sand font-mono font-bold uppercase">
+          <input type="text" id="sPin" required maxlength="6" placeholder="PIN เช่น 3333" class="p-2.5 rounded-xl border border-brand-sand font-mono font-bold">
+          <button type="submit" class="sm:col-span-3 py-2.5 rounded-xl bg-brand-espresso text-brand-goldLight font-bold text-sm cursor-pointer">
+            + บันทึกรหัสพนักงาน
+          </button>
+        </form>
+        <div id="staffList" class="divide-y divide-brand-sand/60 text-sm pt-2"></div>
+      </div>
+    </section>
+
+  </main>
+
+<script>
+  const SESSION_KEY = 'nwf_active_user_v1';
+  const STAFF_DB_KEY = 'nwf_staff_list_v1';
+  const RECORDS_DB_KEY = 'nwf_pallet_records_v1';
+
+  let activeUser = null;
+  let img1 = null;
+  let img2 = null;
+  let staffList = [];
+  let records = [];
+
+  function safeParse(raw, fallback) {
+    try {
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const fallbackUser = { id: 'GUEST', name: 'OPERATOR', role: 'OPERATOR' };
+    activeUser = safeParse(sessionStorage.getItem(SESSION_KEY), null);
+
+    if (!activeUser || !activeUser.id || !activeUser.name) {
+      activeUser = fallbackUser;
+      try {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(activeUser));
+      } catch {}
+    }
+
+    document.getElementById('userLabel').textContent = `${activeUser.name} (${activeUser.id})`;
+    if (activeUser.role === 'OPERATOR' && activeUser.id !== 'GUEST') {
+      document.getElementById('opInput').value = activeUser.name;
+    }
+
+    staffList = safeParse(localStorage.getItem(STAFF_DB_KEY), null) || [
+      { id: 'ADMIN', name: 'SUPERVISOR', pin: '1234', role: 'ADMIN' },
+      { id: 'EMP01', name: 'ANANCHAI', pin: '1111', role: 'OPERATOR' },
+      { id: 'EMP02', name: 'SOMCHAI', pin: '2222', role: 'OPERATOR' }
+    ];
+    records = safeParse(localStorage.getItem(RECORDS_DB_KEY), []);
+    if (!Array.isArray(records)) records = [];
+
+    renderStaff();
+    renderRecords();
+  });
+
+  function logout() {
+    sessionStorage.removeItem(SESSION_KEY);
+    if (window.location.protocol === 'file:') {
+      activeUser = { id: 'GUEST', name: 'OPERATOR', role: 'OPERATOR' };
+      document.getElementById('userLabel').textContent = `${activeUser.name} (${activeUser.id})`;
+      toast('ออกจากเซสชันเรียบร้อย', 'info');
+      return;
+    }
+    window.location.href = 'login.html';
+  }
+
+  function setTab(name) {
+    ['work', 'find', 'staff'].forEach(t => {
+      document.getElementById('sec-' + t).classList.toggle('hidden', t !== name);
+      const b = document.getElementById('btn-' + t);
+      if (t === name) {
+        b.className = 'px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm bg-brand-espresso text-brand-goldLight cursor-pointer';
+      } else {
+        b.className = 'px-4 py-2 rounded-xl font-bold text-xs sm:text-sm text-brand-coffee hover:bg-brand-cream cursor-pointer';
+      }
+    });
+  }
+
+  function compressImg(file, maxW = 900, quality = 0.68) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = ev => {
+        const i = new Image();
+        i.onload = () => {
+          const c = document.createElement('canvas');
+          let w = i.width, h = i.height;
+          if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(i, 0, 0, w, h);
+          resolve(c.toDataURL('image/jpeg', quality));
+        };
+        i.onerror = reject;
+        i.src = ev.target.result;
+      };
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function onShot1(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      img1 = await compressImg(file);
+    } catch {
+      toast('ไม่สามารถอ่านไฟล์รูปใบงานได้', 'error');
+      return;
+    }
+    document.getElementById('p1').innerHTML = `<img src="${img1}" class="w-full h-full object-contain">`;
+    document.getElementById('st1').textContent = 'ถ่ายแล้ว ✓';
+    document.getElementById('st1').className = 'text-xs font-extrabold text-emerald-700';
+    document.getElementById('step2Pill').className = 'px-3 py-1.5 rounded-xl bg-emerald-700 text-white font-extrabold text-xs';
+    updateReady();
+
+    const msg = document.getElementById('ocrMsg');
+    msg.classList.remove('hidden');
+    msg.textContent = '🤖 กำลังอ่านเลข Batch จากใบงาน...';
+    if (window.Tesseract && typeof Tesseract.recognize === 'function') {
+      try {
+        const res = await Tesseract.recognize(img1, 'eng');
+        const txt = res?.data?.text || '';
+        const bm = txt.match(/Batch\s*[:\-]?\s*(\d{5,7})/i) || txt.match(/\b\d{6}\b/);
+        if (bm && !document.getElementById('batchInput').value.trim()) {
+          document.getElementById('batchInput').value = bm[1] || bm[0];
+        }
+        const pm = txt.match(/Picked\s*By\s*[:\-]?\s*(?:\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})?\s*([A-Z]{3,20})/i);
+        if (pm && pm[1] && !document.getElementById('opInput').value.trim()) {
+          document.getElementById('opInput').value = pm[1].toUpperCase();
+        }
+        msg.textContent = '✓ อ่านใบงานเสร็จ! ต่อไปถ่ายรูปพาเลทจริงได้เลย';
+      } catch {
+        msg.textContent = '⚠️ อ่านอัตโนมัติไม่ชัด กรอกเลข Batch แล้วถ่ายรูปพาเลทต่อได้เลย';
+      }
+    } else {
+      msg.textContent = '⚠️ ไม่พบโมดูลอ่านตัวอักษร กรอกเลข Batch แล้วถ่ายรูปพาเลทต่อได้เลย';
+    }
+  }
+
+  async function onShot2(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      img2 = await compressImg(file);
+    } catch {
+      toast('ไม่สามารถอ่านไฟล์รูปพาเลทได้', 'error');
+      return;
+    }
+    document.getElementById('p2').innerHTML = `<img src="${img2}" class="w-full h-full object-contain">`;
+    document.getElementById('st2').textContent = 'ถ่ายแล้ว ✓';
+    document.getElementById('st2').className = 'text-xs font-extrabold text-emerald-700';
+    updateReady();
+    toast('ครบ 2 รูปแล้ว! กด "ส่งตรวจ & บันทึกพาเลททันที" ได้เลย', 'success');
+  }
+
+  function updateReady() {
+    const info = document.getElementById('readyInfo');
+    if (img1 && img2) {
+      document.getElementById('step3Pill').className = 'px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs';
+      info.textContent = '✅ พร้อมส่งตรวจ (ครบ 2 รูปแล้ว)';
+      info.className = 'text-xs font-extrabold text-emerald-700';
+    } else {
+      info.textContent = `สถานะ: ถ่ายแล้ว ${img1 ? 1 : 0}/1 ใบงาน • ${img2 ? 1 : 0}/1 รูปพาเลท`;
+      info.className = 'text-xs font-bold text-brand-coffee/80';
+    }
+  }
+
+  function submitPallet() {
+    if (!img1 || !img2) {
+      toast('ต้องถ่ายรูปใบงาน (ครั้งที่ 1) และรูปพาเลท (ครั้งที่ 2) ให้ครบก่อนครับ', 'error');
+      return;
+    }
+    const batchNo = document.getElementById('batchInput').value.trim();
+    const operator = (document.getElementById('opInput').value.trim() || activeUser?.name || 'OPERATOR').toUpperCase();
+    const note = document.getElementById('noteInput').value.trim();
+
+    if (!batchNo) {
+      toast('กรุณากรอกเลขระบุพาเลท (Batch) ก่อนกดส่ง', 'error');
+      return;
+    }
+
+    const now = new Date();
+    const newRecord = {
+      id: 'R-' + Date.now(),
+      batchNo,
+      operator,
+      byId: activeUser?.id || 'GUEST',
+      note,
+      time: `${now.toLocaleDateString('en-GB')} ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
+      img1,
+      img2
+    };
+
+    records.unshift(newRecord);
+
+    try {
+      localStorage.setItem(RECORDS_DB_KEY, JSON.stringify(records));
+    } catch {
+      records.shift();
+      toast('พื้นที่จัดเก็บเต็ม ลองลบบางรายการเก่าหรือลดจำนวนรูปที่เก็บ', 'error');
+      return;
+    }
+
+    renderRecords();
+    toast(`ส่งตรวจ Batch #${batchNo} สำเร็จ! พร้อมถ่ายพาเลทถัดไป`, 'success');
+    resetForm(true);
+  }
+
+  function resetForm(keepOp = false) {
+    img1 = null; img2 = null;
+    document.getElementById('f1').value = '';
+    document.getElementById('f2').value = '';
+    document.getElementById('p1').innerHTML = '<span class="text-3xl">📄</span><span class="text-xs font-bold text-brand-coffee mt-1">แตะเพื่อถ่ายใบงาน</span>';
+    document.getElementById('p2').innerHTML = '<span class="text-3xl">🏗️</span><span class="text-xs font-bold text-emerald-900 mt-1">แตะเพื่อถ่ายรูปพาเลท</span>';
+    document.getElementById('st1').textContent = 'รอถ่าย';
+    document.getElementById('st1').className = 'text-xs font-bold text-amber-700';
+    document.getElementById('st2').textContent = 'รอถ่าย';
+    document.getElementById('st2').className = 'text-xs font-bold text-brand-coffee/60';
+    document.getElementById('step2Pill').className = 'px-3 py-1.5 rounded-xl bg-brand-cream text-brand-coffee/70 border border-brand-sand';
+    document.getElementById('step3Pill').className = 'px-3 py-1.5 rounded-xl bg-brand-cream text-brand-coffee/70 border border-brand-sand';
+    document.getElementById('ocrMsg').classList.add('hidden');
+    document.getElementById('batchInput').value = '';
+    document.getElementById('noteInput').value = '';
+    if (!keepOp) document.getElementById('opInput').value = '';
+    updateReady();
+  }
+
+  function renderRecords() {
+    const q = (document.getElementById('qInput')?.value || '').trim().toLowerCase();
+    const list = records.filter(r => !q || String(r.batchNo).toLowerCase().includes(q) || String(r.operator).toLowerCase().includes(q));
+    document.getElementById('recCount').textContent = `${list.length} รายการ`;
+    document.getElementById('recGrid').innerHTML = list.length ? list.map(r => `
+      <div class="rounded-2xl border border-brand-sand bg-white p-4 space-y-2.5 shadow-sm">
+        <div class="flex justify-between items-center">
+          <span class="font-mono font-black text-lg">#${r.batchNo}</span>
+          <span class="text-[11px] font-mono text-brand-coffee/70">${r.time}</span>
+        </div>
+        <span class="inline-block px-2.5 py-0.5 rounded-lg bg-amber-100 font-bold text-xs">👷 ${r.operator}</span>
+        <div class="grid grid-cols-2 gap-2">
+          <img src="${r.img1}" onclick="openModal('${r.id}')" class="h-28 w-full object-cover rounded-xl border cursor-pointer">
+          <img src="${r.img2}" onclick="openModal('${r.id}')" class="h-28 w-full object-cover rounded-xl border cursor-pointer">
+        </div>
+        <button type="button" onclick="openModal('${r.id}')" class="w-full py-2 rounded-xl bg-brand-espresso text-brand-goldLight font-bold text-xs cursor-pointer">
+          🔍 ดูรูปคู่กัน
+        </button>
+      </div>
+    `).join('') : '<div class="col-span-full text-center py-8 text-sm text-brand-coffee/60">ยังไม่มีข้อมูล</div>';
+  }
+
+  function openModal(id) {
+    const r = records.find(x => x.id === id);
+    if (!r) return;
+    document.getElementById('mTitle').textContent = `Batch #${r.batchNo} • ผู้จัด: ${r.operator}`;
+    document.getElementById('mSub').textContent = `บันทึกโดย ${r.byId} เมื่อ ${r.time}`;
+    document.getElementById('mBody').innerHTML = `
+      <div><div class="text-xs font-extrabold mb-1.5">1. รูปใบงาน</div><img src="${r.img1}" class="w-full max-h-[420px] object-contain rounded-2xl border bg-slate-100"></div>
+      <div><div class="text-xs font-extrabold mb-1.5">2. รูปพาเลทจริง</div><img src="${r.img2}" class="w-full max-h-[420px] object-contain rounded-2xl border bg-slate-100"></div>
+    `;
+    const m = document.getElementById('viewModal');
+    m.classList.remove('hidden'); m.classList.add('flex');
+  }
+
+  function closeViewModal() {
+    const m = document.getElementById('viewModal');
+    m.classList.add('hidden'); m.classList.remove('flex');
+  }
+
+  function createStaff(e) {
+    e.preventDefault();
+    const id = document.getElementById('sId').value.trim().toUpperCase();
+    const name = document.getElementById('sName').value.trim().toUpperCase();
+    const pin = document.getElementById('sPin').value.trim();
+    if (staffList.some(s => s.id === id)) { toast('มีรหัสนี้แล้ว', 'error'); return; }
+    staffList.push({ id, name, pin, role: 'OPERATOR' });
+    try {
+      localStorage.setItem(STAFF_DB_KEY, JSON.stringify(staffList));
+    } catch {}
+    e.target.reset();
+    renderStaff();
+    toast(`เพิ่มรหัส ${id} แล้ว`, 'success');
+  }
+
+  function renderStaff() {
+    document.getElementById('staffList').innerHTML = staffList.map(s => `
+      <div class="py-2.5 flex items-center justify-between">
+        <div><span class="font-mono font-bold">${s.id}</span> • <span class="font-bold">${s.name}</span> <span class="text-xs font-mono text-brand-coffee/60">(PIN: ${s.pin})</span></div>
+        <span class="text-xs font-bold px-2 py-0.5 rounded bg-brand-cream border">${s.role}</span>
+      </div>
+    `).join('');
+  }
+
+  function toast(msg, type = 'info') {
+    const d = document.createElement('div');
+    const cls = type === 'success' ? 'bg-emerald-900 border-emerald-400 text-white' : type === 'error' ? 'bg-red-900 border-red-400 text-white' : 'bg-brand-espresso border-brand-gold text-brand-goldLight';
+    d.className = `pointer-events-auto border-l-4 px-4 py-3 rounded-xl shadow-xl text-xs font-bold ${cls}`;
+    d.textContent = msg;
+    document.getElementById('toastBox').appendChild(d);
+    setTimeout(() => d.remove(), 3200);
+  }
+</script>
+</body>
+</html>

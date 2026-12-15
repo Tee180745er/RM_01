@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>เข้าสู่ระบบ | Newly Weds Foods Pallet System</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Sarabun', 'Inter', 'sans-serif'],
+          mono: ['JetBrains Mono', 'monospace'],
+        },
+        colors: {
+          brand: {
+            gold: '#e8b93e',
+            goldLight: '#f5d76e',
+            cream: '#fff9eb',
+            espresso: '#2b1e16',
+            coffee: '#503b2d',
+            sand: '#eadfbd',
+          }
+        }
+      }
+    }
+  }
+</script>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-[#2b1e16] via-[#3e2c21] to-[#2b1e16] flex items-center justify-center p-4 text-[#2b1e16]">
+
+  <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border-2 border-brand-gold space-y-6">
+    <div class="text-center space-y-2">
+      <div class="w-16 h-16 rounded-2xl bg-brand-espresso text-brand-gold font-black text-2xl flex items-center justify-center mx-auto border-2 border-brand-gold shadow">
+        RM
+      </div>
+      <h1 class="text-2xl font-extrabold text-brand-espresso">เข้าสู่ระบบถ่ายพาเลท</h1>
+      <p class="text-xs text-brand-coffee/75">กรอกรหัสพนักงานและรหัส PIN เพื่อเข้าสู่หน้าทำงาน</p>
+    </div>
+
+    <form onsubmit="loginAndGo(event)" class="space-y-4">
+      <div>
+        <label class="block text-xs font-extrabold uppercase text-brand-coffee mb-1">รหัสพนักงาน (Staff ID)</label>
+        <input type="text" id="staffId" required placeholder="เช่น EMP01 หรือ ADMIN" class="w-full px-4 py-3 rounded-xl border-2 border-brand-sand focus:border-brand-gold focus:outline-none font-mono font-bold text-base uppercase bg-brand-cream/40">
+      </div>
+
+      <div>
+        <label class="block text-xs font-extrabold uppercase text-brand-coffee mb-1">รหัส PIN 4 หลัก</label>
+        <input type="password" id="pinCode" required maxlength="6" inputmode="numeric" placeholder="••••" class="w-full px-4 py-3 rounded-xl border-2 border-brand-sand focus:border-brand-gold focus:outline-none font-mono font-black text-xl tracking-widest bg-brand-cream/40">
+      </div>
+
+      <p id="errMsg" class="hidden text-xs font-bold text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-xl"></p>
+
+      <button type="submit" class="w-full py-3.5 rounded-xl bg-brand-espresso hover:bg-brand-coffee text-brand-goldLight font-extrabold text-base shadow-lg transition cursor-pointer">
+        ยืนยันรหัส & เข้าหน้าทำงาน →
+      </button>
+    </form>
+
+
+
+<script>
+  const STAFF_DB_KEY = 'nwf_staff_list_v1';
+  const SESSION_KEY = 'nwf_active_user_v1';
+
+  function getStaffList() {
+    const defaultStaff = [
+      { id: 'TF03007', name: 'SUPERVISOR', pin: '180745', role: 'SITTHICH' },
+      { id: 'TF03280', name: 'ANANCHAI', pin: '1234', role: 'OPERATOR' },
+      { id: 'TF03312', name: 'SOMCHAI', pin: '1234', role: 'OPERATOR' }
+    ];
+    try {
+      const saved = JSON.parse(localStorage.getItem(STAFF_DB_KEY));
+      return Array.isArray(saved) && saved.length ? saved : defaultStaff;
+    } catch {
+      return defaultStaff;
+    }
+  }
+
+  function showErr(text) {
+    const el = document.getElementById('errMsg');
+    el.textContent = text;
+    el.classList.remove('hidden');
+  }
+
+  function loginAndGo(e) {
+    e.preventDefault();
+    const id = document.getElementById('staffId').value.trim().toUpperCase();
+    const pin = document.getElementById('pinCode').value.trim();
+    const user = getStaffList().find(s => s.id.toUpperCase() === id && s.pin === pin);
+
+    if (!user) {
+      showErr('รหัสพนักงานหรือ PIN ไม่ถูกต้อง ลองใหม่อีกครั้งครับ');
+      return;
+    }
+
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    window.location.href = 'workspace.html';
+  }
+
+  function fillAndLogin(id, pin) {
+    document.getElementById('staffId').value = id;
+    document.getElementById('pinCode').value = pin;
+    const user = getStaffList().find(s => s.id === id && s.pin === pin);
+    if (user) {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      window.location.href = 'workspace.html';
+    }
+  }
+</script>
+</body>
+</html>
